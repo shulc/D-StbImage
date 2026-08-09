@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        # No submodules: the one upstream file is vendored (see PATCHES.md).
+
+      - name: Install D (LDC)
+        uses: dlang-community/setup-dlang@v2
+        with:
+          compiler: ldc-latest
+
+      # CMake is preinstalled on all GitHub-hosted runners; Ninja is not
+      # universally on PATH, and dub.json pins the Ninja generator on all
+      # three platforms.
+      - name: Install Ninja
+        uses: seanmiddleditch/gha-setup-ninja@v5
+
+      - name: Build static library
+        run: dub build
+
+      # The real gate. `dub build` only proves it links; this proves the
+      # compile-time configuration still does what PATCHES.md says -- two
+      # formats decode byte-exact and the per-axis dimension cap rejects an
+      # oversized header.
+      - name: Build + run smoke test
+        run: dub run -c decode

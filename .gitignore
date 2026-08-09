@@ -1,0 +1,14 @@
+build/
+.dub/
+*.o
+*.a
+*.so
+*.dylib
+*.lib
+docs/
+docs.json
+__dummy.html
+d-stb-image
+*-test-library
+*-test-unittest
+/decode

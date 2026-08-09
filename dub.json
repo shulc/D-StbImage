@@ -1,0 +1,40 @@
+{
+    "name": "d-stb-image",
+    "description": "D bindings for stb_image — single-header PNG/JPEG/TGA/BMP decoder, compiled from memory only (no stdio) with a compile-time dimension cap.",
+    "license": "MIT",
+    "authors": ["Alexander Shagarov"],
+
+    "sourcePaths": ["source"],
+    "importPaths": ["source"],
+
+    "systemDependencies": "CMake, Ninja",
+
+    "_comment-prebuild": "These commands are INCREMENTAL on purpose and must stay that way. Re-running `cmake -B` over an existing build directory is the supported path: a changed `-D...` on the command line overwrites the entry already in CMakeCache.txt and re-generates, and a build directory that genuinely cannot be reused makes CMake fail loudly rather than quietly hand back a stale library. A `rm -rf $PACKAGE_DIR/build` in front of these would look like hygiene and cost real seconds -- that exact line is what this shim was extracted away from (vibe3d task 0662): measured there, the cold C compile is 2.46s against 0.00s warm, and because the archive is also this package's link input, deleting it made the CONSUMING executable stale too, so a build with nothing changed still relinked the whole application. Note also `targetType: staticLibrary` rather than `sourceLibrary`: a sourceLibrary has no artifact, so dub can never judge it up to date and runs its preBuildCommands on EVERY build that builds anything at all. Having an artifact is what lets dub skip this work entirely.",
+
+    "preBuildCommands-posix": [
+        "cmake -B $PACKAGE_DIR/build -DCMAKE_GENERATOR=Ninja -DCMAKE_BUILD_TYPE=Release $PACKAGE_DIR",
+        "cmake --build $PACKAGE_DIR/build --config Release"
+    ],
+    "lflags-posix": ["-L$PACKAGE_DIR/build"],
+    "libs-posix": ["stb_image_c", "m"],
+
+    "_comment-windows": "Windows pins the Ninja generator like the other two platforms, which is why the import library is at build/stb_image_c.lib and not the build/Release/... path a multi-config generator would produce. This is deliberate rather than copied from the sibling shims: it reproduces exactly the CMake invocation the consuming project's Windows CI is already green with, and Ninja is a declared system dependency there anyway.",
+    "preBuildCommands-windows": [
+        "cmake -B $PACKAGE_DIR\\build -DCMAKE_GENERATOR=Ninja $PACKAGE_DIR",
+        "cmake --build $PACKAGE_DIR\\build --config Release"
+    ],
+    "lflags-windows": ["$PACKAGE_DIR\\build\\stb_image_c.lib"],
+
+    "configurations": [
+        {
+            "name": "library",
+            "targetType": "staticLibrary"
+        },
+        {
+            "name": "decode",
+            "targetType": "executable",
+            "targetName": "decode",
+            "mainSourceFile": "examples/decode.d"
+        }
+    ]
+}
