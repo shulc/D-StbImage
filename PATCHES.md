@@ -112,9 +112,21 @@ update the pin table above, and then:
 4. **Sanity-check the cap check itself.** Temporarily delete
    `#define STBI_MAX_DIMENSIONS 16384`, rebuild, and confirm
    `dub run -c decode` now FAILS on the oversized-header check (the decoder
-   falls back to its own default of `1 << 24` and accepts the header).
+   falls back to its own default of `1 << 24` and accepts the header — it
+   reports `width=17384 height=4` for an input it had been rejecting).
    Restore the define and confirm it passes again. Without that step you have
    only shown that the check passes, not that it can fail.
+
+   **Use `dub run -c decode --force` for both halves of that.** dub does not
+   treat the CMake-built archive as an input to the D target, so after
+   changing anything under `csrc/` it will happily re-run the executable it
+   already had, against the old library — which looks exactly like "the break
+   did nothing" and then like "the restore did nothing". CI never meets this
+   because it always builds cold.
+
+   The same applies to `STBI_ONLY_*`: mistyping one produces **no compile
+   error at all** and simply drops that decoder, after which a valid file of
+   that format comes back as `unknown image type`.
 
 A note on step 4's input, because it is easy to get wrong: the oversized
 header is large on **one** axis only and tiny on the other. `stb_image` has a
